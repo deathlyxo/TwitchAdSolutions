@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TwitchAdSolutions (vaft) + display ad hider
 // @namespace    https://github.com/pixeltris/TwitchAdSolutions
-// @version      37.0.2
+// @version      37.0.3
 // @description  Multiple solutions for blocking Twitch ads (vaft), plus hiding portrait display ads
 // @updateURL    https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
 // @downloadURL  https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
@@ -1108,16 +1108,17 @@
     // Add more selectors to the list below if an ad still shows.
     function hideDisplayAds() {
         const style = document.createElement('style');
-        // :not(:has(...)) = never hide a container that holds the real stream (Twitch wraps the player in the display-ad container, which blacked out the stream)
+        // :not(:has(...)) = never hide a container that holds the real stream or chat (Twitch wraps the player in the display-ad container, which blacked out the stream)
+        // :has(video) is any depth, not just direct parent: hiding only the parent left the ad's outer box behind as a black rectangle
         style.textContent = `
     :is(
     [data-test-selector="sad-overlay"],
     [class*="stream-display-ad"],
     video[src*="cloudfront.net/m/aHR0cHM6Ly9tLm1lZGlhLWFtYXpvbi5jb20"],
     video[src*="m.media-amazon.com"],
-    *:has(> video[src*="cloudfront.net/m/aHR0cHM6Ly9tLm1lZGlhLWFtYXpvbi5jb20"]),
-    *:has(> video[src*="m.media-amazon.com"])
-    ):not(:has(.video-player, video[src^="blob:"])) {
+    *:has(video[src*="cloudfront.net/m/aHR0cHM6Ly9tLm1lZGlhLWFtYXpvbi5jb20"]),
+    *:has(video[src*="m.media-amazon.com"])
+    ):not(:has(.video-player, video[src^="blob:"], .chat-shell, .stream-chat)) {
         display: none !important;
     }
 `;
