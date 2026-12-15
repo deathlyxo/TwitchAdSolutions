@@ -2,10 +2,24 @@
 
 Fork of [pixeltris/TwitchAdSolutions](https://github.com/pixeltris/TwitchAdSolutions) (archived upstream). All credit for vaft goes to the original authors ([credits](https://github.com/cleanlock/VideoAdBlockForTwitch#credits)). Only `vaft/vaft.user.js` is changed:
 
-- Hides display ads (the portrait/squeeze-back ad next to the stream) with CSS, without ever hiding the stream itself.
+**Display ads**
+
+- Hides display ads (banner/overlay containers and Amazon video ads) with CSS, without ever hiding a container that holds the stream or chat.
+- Portrait/squeeze-back ad: while Twitch shows it, the stream is restored to full size and the black placeholder box beside it is hidden (only active while the player has the `video-player--stream-display-ad_vertical-video` class).
+
+**Black screens and buffering**
+
 - Fixes brief black-screen flashes caused by false "buffering" pause/play with low latency (`PlayerBufferingDangerZone = 0`).
 - Fixes the permanent black screen after switching tabs: if no video frames render 2s after the tab is visible again, the player reloads.
 - `ReloadPlayerAfterAd = false` (pause/play after ads instead of a full reload).
+
+**Robustness**
+
+- Playlist requests never hang anymore: if processing a playlist throws, the original playlist is played instead of leaving the player spinning forever.
+- Null-safe parsing of `SERVER-TIME` and of the cached stream URL (both used to throw on unexpected playlists).
+- The page `fetch` hook no longer throws on gql requests sent without headers.
+
+The display-ad CSS matches Twitch's current markup (an internal class name and an inline `background: black` style), so it may need updating when Twitch changes its player.
 
 Install: [userscript](https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js)
 
