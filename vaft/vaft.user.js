@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TwitchAdSolutions (vaft) + display ad hider
 // @namespace    https://github.com/pixeltris/TwitchAdSolutions
-// @version      37.0.3
+// @version      37.0.4
 // @description  Multiple solutions for blocking Twitch ads (vaft), plus hiding portrait display ads
 // @updateURL    https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
 // @downloadURL  https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
@@ -1119,6 +1119,16 @@
     *:has(video[src*="cloudfront.net/m/aHR0cHM6Ly9tLm1lZGlhLWFtYXpvbi5jb20"]),
     *:has(video[src*="m.media-amazon.com"])
     ):not(:has(.video-player, video[src^="blob:"], .chat-shell, .stream-chat)) {
+        display: none !important;
+    }
+    /* Squeezeback portrait ad: Twitch shrinks the stream and puts a black placeholder box beside it. Un-shrink and drop the box (only while the ad class is present) */
+    .video-player--stream-display-ad_vertical-video {
+        width: 100% !important;
+        height: 100% !important;
+        inset: 0 !important;
+        transform: none !important;
+    }
+    .video-player:has(.video-player--stream-display-ad_vertical-video) div[style*="background: black"]:not(:has(video)) {
         display: none !important;
     }
 `;
