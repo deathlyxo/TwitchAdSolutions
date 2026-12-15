@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name         TwitchAdSolutions (vaft)
+// @name         TwitchAdSolutions (vaft) + display ad hider
 // @namespace    https://github.com/pixeltris/TwitchAdSolutions
-// @version      37.0.0
-// @description  Multiple solutions for blocking Twitch ads (vaft)
-// @updateURL    https://github.com/pixeltris/TwitchAdSolutions/raw/master/vaft/vaft.user.js
-// @downloadURL  https://github.com/pixeltris/TwitchAdSolutions/raw/master/vaft/vaft.user.js
+// @version      37.0.2
+// @description  Multiple solutions for blocking Twitch ads (vaft), plus hiding portrait display ads
+// @updateURL    https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
+// @downloadURL  https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
 // @author       https://github.com/cleanlock/VideoAdBlockForTwitch#credits
 // @match        *://*.twitch.tv/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
         scope.ForceAccessTokenPlayerType = 'popout';
         scope.SkipPlayerReloadOnHevc = false;// If true this will skip player reload on streams which have 2k/4k quality (if you enable this and you use the 2k/4k quality setting you'll get error #4000 / #3000 / spinning wheel on chrome based browsers)
         scope.AlwaysReloadPlayerOnAd = false;// Always pause/play when entering/leaving ads
-        scope.ReloadPlayerAfterAd = true;// After the ad finishes do a player reload instead of pause/play
+        scope.ReloadPlayerAfterAd = false;// After the ad finishes do a player reload instead of pause/play
         scope.PlayerReloadMinimalRequestsTime = 1500;
         scope.PlayerReloadMinimalRequestsPlayerIndex = 2;//autoplay
         scope.HasTriggeredPlayerReload = false;
@@ -48,7 +48,7 @@
         scope.PlayerBufferingFix = true;// If true this will pause/play the player when it gets stuck buffering
         scope.PlayerBufferingDelay = 600;// How often should we check the player state (in milliseconds)
         scope.PlayerBufferingSameStateCount = 3;// How many times of seeing the same player state until we trigger pause/play (it will only trigger it one time until the player state changes again)
-        scope.PlayerBufferingDangerZone = 1;// The buffering time left (in seconds) when we should ignore the players playback position in the player state check
+        scope.PlayerBufferingDangerZone = 0;// 0 = only fix when playback position is truly stuck (1 caused false pause/play "jitter" with low latency's <1s buffer). The buffering time left (in seconds) when we should ignore the players playback position in the player state check
         scope.PlayerBufferingDoPlayerReload = false;// If true this will do a player reload instead of pause/play (player reloading is better at fixing the playback issues but it takes slightly longer)
         scope.PlayerBufferingMinRepeatDelay = 8000;// Minimum delay (in milliseconds) between each pause/play (this is to avoid over pressing pause/play when there are genuine buffering problems)
         scope.PlayerBufferingPrerollCheckEnabled = false;// Enable this if you're getting an immediate pause/play/reload as you open a stream (which is causing the stream to take longer to load). One problem with this being true is that it can cause the player to get stuck in some instances requiring the user to press pause/play
@@ -1033,6 +1033,17 @@
                     if (isChrome && wasVideoPlaying && !videos[0].ended && videos[0].paused && videos[0].muted) {
                         videos[0].play();
                     }
+                    // Background tabs drop the video track; after an ad swap it often never comes back (black screen). Reload if no new frames render.
+                    if (wasVideoPlaying) {
+                        const video = videos[0];
+                        const frames = video.getVideoPlaybackQuality?.().totalVideoFrames;
+                        setTimeout(() => {
+                            if (frames !== undefined && !video.paused && !video.ended && video.getVideoPlaybackQuality().totalVideoFrames === frames) {
+                                console.log('No video frames after tab refocus, reloading player');
+                                doTwitchPlayerTask(false, true);
+                            }
+                        }, 2000);
+                    }
                 }
             }
             block(e);
@@ -1093,7 +1104,27 @@
             localStorageHookFailed = true;
         }
     }
+    // Hides display ads (e.g. the portrait ad between the stream and chat) with CSS.
+    // Add more selectors to the list below if an ad still shows.
+    function hideDisplayAds() {
+        const style = document.createElement('style');
+        // :not(:has(...)) = never hide a container that holds the real stream (Twitch wraps the player in the display-ad container, which blacked out the stream)
+        style.textContent = `
+    :is(
+    [data-test-selector="sad-overlay"],
+    [class*="stream-display-ad"],
+    video[src*="cloudfront.net/m/aHR0cHM6Ly9tLm1lZGlhLWFtYXpvbi5jb20"],
+    video[src*="m.media-amazon.com"],
+    *:has(> video[src*="cloudfront.net/m/aHR0cHM6Ly9tLm1lZGlhLWFtYXpvbi5jb20"]),
+    *:has(> video[src*="m.media-amazon.com"])
+    ):not(:has(.video-player, video[src^="blob:"])) {
+        display: none !important;
+    }
+`;
+        (document.head || document.documentElement).appendChild(style);
+    }
     declareOptions(window);
+    hideDisplayAds();
     hookWindowWorker();
     hookFetch();
     if (PlayerBufferingFix) {

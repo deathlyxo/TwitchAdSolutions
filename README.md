@@ -1,3 +1,16 @@
+## About this fork
+
+Fork of [pixeltris/TwitchAdSolutions](https://github.com/pixeltris/TwitchAdSolutions) (archived upstream). All credit for vaft goes to the original authors ([credits](https://github.com/cleanlock/VideoAdBlockForTwitch#credits)). Only `vaft/vaft.user.js` is changed:
+
+- Hides display ads (the portrait/squeeze-back ad next to the stream) with CSS, without ever hiding the stream itself.
+- Fixes brief black-screen flashes caused by false "buffering" pause/play with low latency (`PlayerBufferingDangerZone = 0`).
+- Fixes the permanent black screen after switching tabs: if no video frames render 2s after the tab is visible again, the player reloads.
+- `ReloadPlayerAfterAd = false` (pause/play after ads instead of a full reload).
+
+Install: [userscript](https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js)
+
+---
+
 Project archived on 2026-03-05. I'm no longer interested in Twitch. So much garbage content. Every time I go on the site it's worse.
 
 # TwitchAdSolutions
