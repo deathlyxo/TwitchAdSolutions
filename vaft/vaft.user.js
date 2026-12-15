@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TwitchAdSolutions (vaft) + display ad hider
 // @namespace    https://github.com/pixeltris/TwitchAdSolutions
-// @version      37.0.4
+// @version      37.0.5
 // @description  Multiple solutions for blocking Twitch ads (vaft), plus hiding portrait display ads
 // @updateURL    https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
 // @downloadURL  https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
@@ -259,14 +259,20 @@
                     return new Promise(function(resolve, reject) {
                         const processAfter = async function(response) {
                             if (response.status === 200) {
-                                resolve(new Response(await processM3U8(url, await response.text(), realFetch)));
+                                const text = await response.text();
+                                try {
+                                    resolve(new Response(await processM3U8(url, text, realFetch)));
+                                } catch (err) {
+                                    console.error('processM3U8 failed, using original playlist: ' + err);
+                                    resolve(new Response(text));
+                                }
                             } else {
                                 resolve(response);
                             }
                         };
                         const send = function() {
                             return realFetch(url, options).then(function(response) {
-                                processAfter(response);
+                                return processAfter(response);
                             })['catch'](function(err) {
                                 reject(err);
                             });
@@ -286,9 +292,11 @@
                         const processAfter = async function(response) {
                             if (response.status == 200) {
                                 const encodingsM3u8 = await response.text();
+                                try {
                                 const serverTime = getServerTimeFromM3u8(encodingsM3u8);
                                 let streamInfo = StreamInfos[channelName];
-                                if (streamInfo != null && streamInfo.EncodingsM3U8 != null && (await realFetch(streamInfo.EncodingsM3U8.match(/^https:.*\.m3u8$/m)[0])).status !== 200) {
+                                const cachedStreamUrl = streamInfo?.EncodingsM3U8?.match(/^https:.*\.m3u8$/m)?.[0];
+                                if (streamInfo != null && streamInfo.EncodingsM3U8 != null && (!cachedStreamUrl || (await realFetch(cachedStreamUrl)).status !== 200)) {
                                     // The cached encodings are dead (the stream probably restarted)
                                     streamInfo = null;
                                 }
@@ -358,13 +366,17 @@
                                 }
                                 streamInfo.LastPlayerReload = Date.now();
                                 resolve(new Response(replaceServerTimeInM3u8(streamInfo.IsUsingModifiedM3U8 ? streamInfo.ModifiedM3U8 : streamInfo.EncodingsM3U8, serverTime)));
+                                } catch (err) {
+                                    console.error('Failed to process encodings m3u8, using original: ' + err);
+                                    resolve(new Response(encodingsM3u8));
+                                }
                             } else {
                                 resolve(response);
                             }
                         };
                         const send = function() {
                             return realFetch(url, options).then(function(response) {
-                                processAfter(response);
+                                return processAfter(response);
                             })['catch'](function(err) {
                                 reject(err);
                             });
@@ -379,10 +391,10 @@
     function getServerTimeFromM3u8(encodingsM3u8) {
         if (V2API) {
             const matches = encodingsM3u8.match(/#EXT-X-SESSION-DATA:DATA-ID="SERVER-TIME",VALUE="([^"]+)"/);
-            return matches.length > 1 ? matches[1] : null;
+            return matches && matches.length > 1 ? matches[1] : null;
         }
         const matches = encodingsM3u8.match('SERVER-TIME="([0-9.]+)"');
-        return matches.length > 1 ? matches[1] : null;
+        return matches && matches.length > 1 ? matches[1] : null;
     }
     function replaceServerTimeInM3u8(encodingsM3u8, newServerTime) {
         if (V2API) {
@@ -943,7 +955,7 @@
         window.realFetch = realFetch;
         window.fetch = function(url, init, ...args) {
             if (typeof url === 'string') {
-                if (url.includes('gql')) {
+                if (url.includes('gql') && init?.headers) {
                     let deviceId = init.headers['X-Device-Id'];
                     if (typeof deviceId !== 'string') {
                         deviceId = init.headers['Device-ID'];
