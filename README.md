@@ -18,6 +18,7 @@ Fork of [pixeltris/TwitchAdSolutions](https://github.com/pixeltris/TwitchAdSolut
 - Playlist requests never hang anymore: if processing a playlist throws, the original playlist is played instead of leaving the player spinning forever.
 - Null-safe parsing of `SERVER-TIME` and of the cached stream URL (both used to throw on unexpected playlists).
 - The page `fetch` hook no longer throws on gql requests sent without headers.
+- Less stutter while "Blocking ads" is shown: a backup stream that still has ads keeps its access token for 15s instead of fetching a new one on every playlist refresh (up to ~9 sequential requests per refresh, longer than the low latency buffer).
 
 The display-ad CSS matches Twitch's current markup (an internal class name and an inline `background: black` style), so it may need updating when Twitch changes its player.
 

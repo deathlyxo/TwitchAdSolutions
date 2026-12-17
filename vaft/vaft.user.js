@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TwitchAdSolutions (vaft) + display ad hider
 // @namespace    https://github.com/pixeltris/TwitchAdSolutions
-// @version      37.0.5
+// @version      37.0.6
 // @description  Multiple solutions for blocking Twitch ads (vaft), plus hiding portrait display ads
 // @updateURL    https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
 // @downloadURL  https://github.com/deathlyxo/TwitchAdSolutions/raw/master/vaft/vaft.user.js
@@ -313,6 +313,7 @@
                                         Urls: [],// xxx.m3u8 -> { Resolution: "284x160", FrameRate: 30.0 }
                                         ResolutionList: [],
                                         BackupEncodingsM3U8Cache: [],
+                                        BackupEncodingsM3U8Time: [],
                                         ActiveBackupPlayerType: null,
                                         IsMidroll: false,
                                         IsStrippingAdSegments: false,
@@ -539,6 +540,7 @@
                 for (let i = 0; i < 2; i++) {
                     // This caches the m3u8 if it doesn't have ads. If the already existing cache has ads it fetches a new version (second loop)
                     let isFreshM3u8 = false;
+                    let gotPlaylist = false;
                     let encodingsM3u8 = streamInfo.BackupEncodingsM3U8Cache[playerType];
                     if (!encodingsM3u8) {
                         isFreshM3u8 = true;
@@ -552,6 +554,7 @@
                                 const encodingsM3u8Response = await realFetch(urlInfo.href);
                                 if (encodingsM3u8Response.status === 200) {
                                     encodingsM3u8 = streamInfo.BackupEncodingsM3U8Cache[playerType] = await encodingsM3u8Response.text();
+                                    streamInfo.BackupEncodingsM3U8Time[playerType] = Date.now();
                                 }
                             }
                         } catch (err) {}
@@ -563,6 +566,7 @@
                             if (streamM3u8Response.status == 200) {
                                 const m3u8Text = await streamM3u8Response.text();
                                 if (m3u8Text) {
+                                    gotPlaylist = true;
                                     if (playerType == FallbackPlayerType) {
                                         fallbackM3u8 = m3u8Text;
                                     }
@@ -582,6 +586,10 @@
                                 }
                             }
                         } catch (err) {}
+                    }
+                    // Backup only had ads: keep its token. Fetching a new token every refresh (3 sequential requests per player type) delayed the playlist past the low latency buffer, causing stutter
+                    if (gotPlaylist && Date.now() - (streamInfo.BackupEncodingsM3U8Time[playerType] || 0) < 15000) {
+                        break;
                     }
                     streamInfo.BackupEncodingsM3U8Cache[playerType] = null;
                     if (isFreshM3u8) {
